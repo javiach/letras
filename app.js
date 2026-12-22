@@ -113,7 +113,7 @@ function addCards(items) {
     channel.textContent = it.snippet.channelTitle;
     info.append(document.createElement('br'), channel);
     card.append(img, info);
-    card.onclick = () => openVideo(it.id.videoId, it.snippet.title);
+    card.onclick = () => openVideo(it.id.videoId, it.snippet.title, it.snippet.channelTitle);
     $('videos').append(card);
   });
 }
@@ -167,13 +167,16 @@ function parseYt(text) {
 async function openLink(link) {
   if (link.videoId) {
     status('Abriendo vídeo...');
-    let title = 'Vídeo de YouTube';
+    let title = 'Vídeo de YouTube', channel = '';
     try {
       const params = new URLSearchParams({ part: 'snippet', id: link.videoId, key: ytKey() });
       const j = await (await fetch(YT_VIDEOS + '?' + params)).json();
-      if (j.items && j.items[0]) title = j.items[0].snippet.title;
+      if (j.items && j.items[0]) {
+        title = j.items[0].snippet.title;
+        channel = j.items[0].snippet.channelTitle;
+      }
     } catch (e) { /* si falla, se muestra el título genérico */ }
-    openVideo(link.videoId, title);
+    openVideo(link.videoId, title, channel);
     return;
   }
   playlistId = link.listId;
@@ -241,10 +244,21 @@ function parseLrc(lrc) {
   return out;
 }
 
-async function findLyrics(query) {
+// El canal suele traer el artista ("M.I.A. - Tema", "Radiohead - Topic"): se quita lo que sobra
+function cleanChannel(c) {
+  return String(c || '').replace(/\s*-\s*(Tema|Topic)$/i, '').replace(/\bVEVO\b/gi, '').trim();
+}
+
+async function findLyrics(query, artist) {
   try {
     const r = await fetch(LRCLIB + '?q=' + encodeURIComponent(query));
-    const items = (await r.json()).filter(i => i.syncedLyrics);
+    let items = (await r.json()).filter(i => i.syncedLyrics);
+    // Si sabemos el artista, solo valen las letras de ese artista (si hay alguna)
+    const wanted = norm(artist);
+    if (wanted) {
+      const same = items.filter(i => norm(i.artistName).includes(wanted) || wanted.includes(norm(i.artistName)));
+      if (same.length) items = same;
+    }
     if (!items.length) return null;
     const best = items.map(item => ({ item, s: score(query, item) })).sort((a, b) => b.s - a.s)[0];
     return best.s >= 0.6 ? best.item : null;
@@ -253,7 +267,7 @@ async function findLyrics(query) {
   }
 }
 
-async function openVideo(videoId, title) {
+async function openVideo(videoId, title, channel = '') {
   const myId = ++openId;
   curVideo = videoId;
   loadOffset();
@@ -261,13 +275,15 @@ async function openVideo(videoId, title) {
   rowEls = [];
   $('viewer').hidden = false;
   $('title').textContent = title;
+  // Al elegir un vídeo, la página baja hasta el reproductor
+  $('viewer').scrollIntoView({ behavior: 'smooth', block: 'start' });
   $('out').innerHTML = '';
   $('now').replaceChildren();
   $('lyricsMsg').textContent = 'Buscando letra...';
   clearInterval(syncTimer);
   setPlayer(videoId);
 
-  const lrc = await findLyrics(cleanTitle(title));
+  const lrc = await findLyrics(cleanTitle(title), cleanChannel(channel));
   if (myId !== openId) return; // se ha abierto otro vídeo mientras tanto
 
   if (!lrc) {
@@ -303,8 +319,30 @@ $('menos').onclick = () => setOffset(offset - 1);
 $('mas').onclick = () => setOffset(offset + 1);
 $('cero').onclick = () => setOffset(0);
 
+// ---------- Opciones de la letra: seguir el scroll y diseño de columnas ----------
+// "Seguir letra": la página se desplaza sola a la línea que suena (desactivado por defecto)
+let follow = localStorage.getItem('follow') === '1';
+// "Una columna": la traducción va justo debajo de cada línea original
+let single = localStorage.getItem('single') === '1';
+function applyOptions() {
+  $('seguir').textContent = 'Seguir letra: ' + (follow ? 'sí' : 'no');
+  $('out').classList.toggle('single', single);
+  $('diseno').textContent = single ? 'Dos columnas' : 'Una columna';
+}
+$('seguir').onclick = () => {
+  follow = !follow;
+  localStorage.setItem('follow', follow ? '1' : '0');
+  applyOptions();
+};
+$('diseno').onclick = () => {
+  single = !single;
+  localStorage.setItem('single', single ? '1' : '0');
+  applyOptions();
+};
+applyOptions();
+
 function getCache() {
-  return JSON.parse(localStorage.getItem('trad') || '{}');
+  return JSON.parse(localStorage.getItem('trad2') || '{}');
 }
 
 function renderLines() {
@@ -364,8 +402,8 @@ function startSync() {
       a.classList.toggle('on', on);
       b.classList.toggle('on', on);
     });
-    // Solo se desplaza la página si la línea actual queda fuera de la pantalla
-    if (idx >= 0 && rowEls[idx]) {
+    // Solo si "Seguir letra" está activo, y solo si la línea actual queda fuera de la pantalla
+    if (follow && idx >= 0 && rowEls[idx]) {
       const r = rowEls[idx][0].getBoundingClientRect();
       if (r.top < 0 || r.bottom > window.innerHeight) {
         rowEls[idx][0].scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -443,7 +481,7 @@ async function translate() {
   if (out.some(t => t)) {
     const c = getCache();
     c[vid] = out;
-    localStorage.setItem('trad', JSON.stringify(c));
+    localStorage.setItem('trad2', JSON.stringify(c));
   }
   status(out.every(t => t) ? 'Traducción lista' : 'Algunas líneas no se pudieron traducir');
 }

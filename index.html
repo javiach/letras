@@ -42,6 +42,9 @@ summary{cursor:pointer;color:var(--muted)}
 .now .t{font-size:22px;font-weight:600;color:var(--salmon)}
 .sync{margin:10px 0 0;justify-content:center}
 .sync button{padding:6px 10px;font-size:13px;background:#333;color:var(--text)}
+#out.single{grid-template-columns:1fr}
+#out.single .head{display:none}
+#out.single .trad{font-size:14px;color:var(--salmon);margin-bottom:10px;padding-left:12px}
 #welcome{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;background:#000 url(patron.jpg) center/420px repeat}
 #welcome::before{content:'';position:absolute;inset:0;background:rgba(0,0,0,.45)}
 #welcome .w{position:relative;text-align:center}
@@ -85,6 +88,8 @@ summary{cursor:pointer;color:var(--muted)}
     <span id="offLbl">0 s</span>
     <button id="mas">+1 s</button>
     <button id="cero">Reset</button>
+    <button id="seguir">Seguir letra</button>
+    <button id="diseno">Una columna</button>
   </div>
   <div id="now" class="now"></div>
   <div id="lyricsMsg" class="muted"></div>

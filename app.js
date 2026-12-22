@@ -211,7 +211,13 @@ function startSync() {
       a.classList.toggle('on', on);
       b.classList.toggle('on', on);
     });
-    if (idx >= 0 && rowEls[idx]) rowEls[idx][0].scrollIntoView({ block: 'center', behavior: 'smooth' });
+    // Solo se desplaza la página si la línea actual queda fuera de la pantalla
+    if (idx >= 0 && rowEls[idx]) {
+      const r = rowEls[idx][0].getBoundingClientRect();
+      if (r.top < 0 || r.bottom > window.innerHeight) {
+        rowEls[idx][0].scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
+    }
     showNow(idx);
   }, 200);
 }

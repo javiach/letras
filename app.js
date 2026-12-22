@@ -104,7 +104,8 @@ function addCards(items) {
     const card = document.createElement('div');
     card.className = 'card';
     const img = document.createElement('img');
-    img.src = (it.snippet.thumbnails.medium || it.snippet.thumbnails.default).url;
+    const th = it.snippet.thumbnails;
+    img.src = th ? (th.medium || th.default).url : '';
     img.alt = '';
     const info = document.createElement('div');
     info.className = 'info';
@@ -195,7 +196,8 @@ async function fetchPage(token) {
   const url = (mode === 'playlist' ? YT_PLAYLIST : YT_SEARCH) + '?' + new URLSearchParams(params);
   const j = await (await fetch(url)).json();
   if (j.error) throw new Error(j.error.message);
-  let items = (j.items || []).filter(it => it.snippet && it.snippet.thumbnails);
+  // En listas se muestran todos los vídeos que devuelve YouTube, aunque no tengan miniatura
+  let items = (j.items || []).filter(it => it.snippet && (mode === 'playlist' ? it.snippet.resourceId : it.snippet.thumbnails));
   if (mode === 'playlist') {
     items = items.map(it => ({ id: { videoId: it.snippet.resourceId.videoId }, snippet: it.snippet }));
   }

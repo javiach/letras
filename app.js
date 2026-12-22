@@ -2,7 +2,7 @@ const $ = id => document.getElementById(id);
 
 // Clave de la API de YouTube. Está restringida en Google Cloud a https://javiach.github.io/*
 // Sustituye PEGA_AQUI_LA_CLAVE por tu clave antes de subir el archivo.
-const YT_KEY = 'PEGA_AQUI_LA_CLAVE';
+const YT_KEY = 'AIzaSyBPygEKbLvdATIZdq_oJs69qxdBbsxxMtE';
 
 const YT_SEARCH = 'https://www.googleapis.com/youtube/v3/search';
 const LRCLIB = 'https://lrclib.net/api/search';

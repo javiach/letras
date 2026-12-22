@@ -244,9 +244,14 @@ function parseLrc(lrc) {
   return out;
 }
 
-// El canal suele traer el artista ("M.I.A. - Tema", "Radiohead - Topic"): se quita lo que sobra
-function cleanChannel(c) {
-  return String(c || '').replace(/\s*-\s*(Tema|Topic)$/i, '').replace(/\bVEVO\b/gi, '').trim();
+// Solo los canales oficiales de artista dicen quién canta ("M.I.A. - Tema", "Radiohead - Topic", "...VEVO").
+// Los demás canales (como "OST Station", que sube discos de muchos artistas) no se usan.
+function artistFromChannel(c) {
+  const s = String(c || '').trim();
+  const m = s.match(/^(.+?)\s*-\s*(Tema|Topic)$/i);
+  if (m) return m[1].trim();
+  if (/VEVO$/i.test(s)) return s.replace(/VEVO$/i, '').trim();
+  return '';
 }
 
 async function findLyrics(query, artist) {
@@ -283,7 +288,12 @@ async function openVideo(videoId, title, channel = '') {
   clearInterval(syncTimer);
   setPlayer(videoId);
 
-  const lrc = await findLyrics(cleanTitle(title), cleanChannel(channel));
+  // El artista sale del título ("Artista - Canción") o del canal oficial del artista
+  let track = cleanTitle(title);
+  let artist = artistFromChannel(channel);
+  const m = track.match(/^(.+?)\s+[-–]\s+(.+)$/);
+  if (m) { artist = m[1].trim(); track = m[2].trim(); }
+  const lrc = await findLyrics(track + (artist ? ' ' + artist : ''), artist);
   if (myId !== openId) return; // se ha abierto otro vídeo mientras tanto
 
   if (!lrc) {

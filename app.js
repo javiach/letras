@@ -13,9 +13,20 @@ const status = t => { $('status').textContent = t; };
 // ---------- Ajustes: la clave de YouTube se guarda solo en este dispositivo (no va en el código) ----------
 const ytKey = () => localStorage.getItem('ytKey') || '';
 $('ytKey').value = ytKey();
-if (!ytKey()) $('ajustes').open = true;
+// Pantalla de bienvenida solo mientras no haya clave guardada
+if (!ytKey()) {
+  $('welcome').hidden = false;
+  $('enter').onclick = () => {
+    $('welcome').hidden = true;
+    $('ajustes').open = true;
+    $('ytKey').focus();
+  };
+} else {
+  $('ajustes').open = false;
+}
 $('saveKey').onclick = () => {
   localStorage.setItem('ytKey', $('ytKey').value.trim());
+  $('welcome').hidden = true;
   $('ajustes').open = false;
   status('Clave guardada');
 };

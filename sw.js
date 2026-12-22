@@ -1,6 +1,6 @@
 // Cambia el número de versión cuando modifiques la app, para que se actualice en el móvil.
-const CACHE = 'letras-v7';
-const ASSETS = ['./', 'index.html', 'app.js', 'manifest.json', 'icon.svg'];
+const CACHE = 'letras-v9';
+const ASSETS = ['./', 'index.html', 'app.js', 'manifest.json', 'icon.svg', 'patron.jpg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)));

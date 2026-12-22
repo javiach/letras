@@ -104,8 +104,10 @@ function addCards(items) {
     const card = document.createElement('div');
     card.className = 'card';
     const img = document.createElement('img');
-    const th = it.snippet.thumbnails;
-    img.src = th ? (th.medium || th.default).url : '';
+    // Algunos vídeos no traen la miniatura mediana; se usa la primera que exista
+    const th = it.snippet.thumbnails || {};
+    const pic = th.medium || th.default || th.high || th.standard || th.maxres;
+    img.src = pic ? pic.url : '';
     img.alt = '';
     const info = document.createElement('div');
     info.className = 'info';

@@ -1,11 +1,11 @@
 {
-  "name": "Letras y traducción",
-  "short_name": "Letras",
+  "name": "Letras para tiskar",
+  "short_name": "Letras para tiskar",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "#1a5fb4",
+  "theme_color": "#000000",
   "icons": [
     { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ]

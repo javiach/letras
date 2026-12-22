@@ -1,25 +1,18 @@
 const $ = id => document.getElementById(id);
+
+// Clave de la API de YouTube. Está restringida en Google Cloud a https://javiach.github.io/*
+// Sustituye PEGA_AQUI_LA_CLAVE por tu clave antes de subir el archivo.
+const YT_KEY = 'PEGA_AQUI_LA_CLAVE';
+
 const YT_SEARCH = 'https://www.googleapis.com/youtube/v3/search';
 const LRCLIB = 'https://lrclib.net/api/search';
 const MYMEMORY = 'https://api.mymemory.translated.net/get';
 
 let player = null, ytReady = null, syncTimer = null;
 let curLines = [], rowEls = [], curVideo = null, openId = 0;
+let nextToken = '', searchQ = '';
 
 const status = t => { $('status').textContent = t; };
-
-// ---------- Ajustes: clave de YouTube guardada solo en este dispositivo ----------
-$('ytKey').value = localStorage.getItem('ytKey') || '';
-$('deeplUrl').value = localStorage.getItem('deeplUrl') || '';
-$('googleOn').checked = localStorage.getItem('googleOn') === '1';
-if (!$('ytKey').value) $('ajustes').open = true;
-$('saveKey').onclick = () => {
-  localStorage.setItem('ytKey', $('ytKey').value.trim());
-  localStorage.setItem('deeplUrl', $('deeplUrl').value.trim());
-  localStorage.setItem('googleOn', $('googleOn').checked ? '1' : '0');
-  $('ajustes').open = false;
-  status('Clave guardada');
-};
 
 // ---------- Búsqueda difusa (para ordenar las letras encontradas) ----------
 const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -55,38 +48,76 @@ function score(query, item) {
 // ---------- Búsqueda de vídeos (YouTube Data API) ----------
 async function search() {
   const q = $('q').value.trim();
-  const key = localStorage.getItem('ytKey');
   if (!q) return;
-  if (!key) { status('Pega primero la clave de YouTube en Ajustes'); $('ajustes').open = true; return; }
+  if (YT_KEY.startsWith('PEGA')) { status('Falta poner la clave de YouTube en app.js'); return; }
+  nextToken = '';
+  updateMore();
   status('Buscando vídeos...');
   $('videos').innerHTML = '';
   $('viewer').hidden = true;
   try {
-    const params = new URLSearchParams({ part: 'snippet', type: 'video', maxResults: '12', q, key });
+    const params = new URLSearchParams({ part: 'snippet', type: 'video', maxResults: '25', q, key: YT_KEY });
     const j = await (await fetch(YT_SEARCH + '?' + params)).json();
     if (j.error) throw new Error(j.error.message);
     const items = j.items || [];
     status(items.length ? 'Elige un vídeo' : 'Sin resultados');
-    items.forEach(it => {
-      const card = document.createElement('div');
-      card.className = 'card';
-      const img = document.createElement('img');
-      img.src = (it.snippet.thumbnails.medium || it.snippet.thumbnails.default).url;
-      img.alt = '';
-      const info = document.createElement('div');
-      info.className = 'info';
-      info.textContent = it.snippet.title;
-      const channel = document.createElement('small');
-      channel.textContent = it.snippet.channelTitle;
-      info.append(document.createElement('br'), channel);
-      card.append(img, info);
-      card.onclick = () => openVideo(it.id.videoId, it.snippet.title);
-      $('videos').append(card);
-    });
+    nextToken = j.nextPageToken || '';
+    searchQ = q;
+    addCards(items);
+    updateMore();
   } catch (e) {
     status('Error de búsqueda: ' + e.message);
   }
 }
+
+// ---------- Más resultados ----------
+// Cada "Cargar más" pide otra página a YouTube y gasta cupo; solo ocurre al pulsar el botón.
+function addCards(items) {
+  items.forEach(it => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    const img = document.createElement('img');
+    img.src = (it.snippet.thumbnails.medium || it.snippet.thumbnails.default).url;
+    img.alt = '';
+    const info = document.createElement('div');
+    info.className = 'info';
+    info.textContent = it.snippet.title;
+    const channel = document.createElement('small');
+    channel.textContent = it.snippet.channelTitle;
+    info.append(document.createElement('br'), channel);
+    card.append(img, info);
+    card.onclick = () => openVideo(it.id.videoId, it.snippet.title);
+    $('videos').append(card);
+  });
+}
+
+function updateMore() {
+  $('more').hidden = !nextToken;
+}
+
+async function loadMore() {
+  if (!nextToken) return;
+  status('Cargando más resultados...');
+  $('more').disabled = true;
+  try {
+    const params = new URLSearchParams({
+      part: 'snippet', type: 'video', maxResults: '25',
+      q: searchQ, key: YT_KEY, pageToken: nextToken
+    });
+    const j = await (await fetch(YT_SEARCH + '?' + params)).json();
+    if (j.error) throw new Error(j.error.message);
+    nextToken = j.nextPageToken || '';
+    addCards(j.items || []);
+    status('Elige un vídeo');
+  } catch (e) {
+    status('Error al cargar más: ' + e.message);
+  } finally {
+    $('more').disabled = false;
+    updateMore();
+  }
+}
+$('more').onclick = loadMore;
+
 $('buscar').onclick = search;
 $('q').onkeydown = e => { if (e.key === 'Enter') search(); };
 
@@ -154,8 +185,7 @@ function getCache() {
 }
 
 function renderLines() {
-  const cacheKey = curVideo + ':' + currentEngine();
-  const cache = getCache()[cacheKey];
+  const cache = getCache()[curVideo];
   const out = $('out');
   out.innerHTML = '<div class="head">Original (inglés)</div><div class="head">Traducción (español)</div>';
   rowEls = curLines.map((l, i) => {
@@ -234,16 +264,12 @@ function showNow(idx) {
   now.replaceChildren(o, t);
 }
 
-// ---------- Traducción (MyMemory, sin clave), guardada por vídeo ----------
-// Se traduce sola al abrir la canción. Cada línea aparece en cuanto está lista.
-// Motor de traducción activo: DeepL si está configurado, luego Google (opcional) y MyMemory por defecto
-function currentEngine() {
-  if (localStorage.getItem('deeplUrl')) return 'deepl';
-  if (localStorage.getItem('googleOn') === '1') return 'google';
-  return 'mymemory';
-}
+// ---------- Traducción ----------
+// Motor principal: Google Translate (endpoint no oficial, sin clave).
+// Si Google falla en un trozo, se traduce línea a línea y, si tampoco va, con MyMemory.
+// Se traduce sola al abrir la canción y cada línea aparece en cuanto está lista.
 
-// Endpoint interno de Google Translate (no oficial, sin clave). Traduce varias líneas separadas por salto.
+// Traduce varias líneas de una vez, separadas por salto de línea.
 async function googleBatch(lines) {
   const q = lines.join('\n');
   const url = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=es&dt=t&q=' + encodeURIComponent(q);
@@ -253,67 +279,50 @@ async function googleBatch(lines) {
   return data[0].map(s => s[0]).join('').split('\n');
 }
 
-// Con DeepL (si hay traductor configurado) se traduce todo de una vez, con contexto.
-// Si no, se usa MyMemory línea a línea, y cada línea aparece en cuanto está lista.
+// Respaldo: MyMemory, una línea. Devuelve '' si tampoco funciona.
+async function myMemory(text) {
+  try {
+    const params = new URLSearchParams({ q: text, langpair: 'en|es' });
+    const j = await (await fetch(MYMEMORY + '?' + params)).json();
+    return Number(j.responseStatus) === 200 ? j.responseData.translatedText : '';
+  } catch (e) {
+    return '';
+  }
+}
+
 async function translate() {
   if (!curLines.length) return;
   const vid = curVideo;
-  const engine = currentEngine();
-  const deepl = localStorage.getItem('deeplUrl');
-  const cacheKey = vid + ':' + engine;
   const cache = getCache();
-  if (cache[cacheKey] && cache[cacheKey].length === curLines.length) { renderLines(); return; }
+  if (cache[vid] && cache[vid].length === curLines.length) { renderLines(); return; }
   status('Traduciendo...');
-  try {
-    const out = [];
-    if (engine === 'deepl') {
-      for (let i = 0; i < curLines.length; i += 50) {
-        const texts = curLines.slice(i, i + 50).map(l => l.text);
-        const r = await fetch(deepl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ texts })
-        });
-        const j = await r.json();
-        if (!r.ok) throw new Error(j.error || j.message || 'el traductor no respondió');
-        out.push(...j.translations.map(t => t.text));
-      }
-      if (vid !== curVideo) return; // se ha abierto otro vídeo mientras tanto
-      out.forEach((t, i) => { if (rowEls[i]) rowEls[i][1].textContent = t; });
-      if (lastIdx >= 0) showNow(lastIdx);
-    } else if (engine === 'google') {
-      for (let i = 0; i < curLines.length; i += 20) {
-        const chunk = curLines.slice(i, i + 20).map(l => l.text);
-        let res = await googleBatch(chunk).catch(() => null);
-        // Si las líneas no se separan bien, se traducen una a una
-        if (!res || res.length !== chunk.length) {
-          res = [];
-          for (const t of chunk) res.push((await googleBatch([t]))[0]);
-        }
-        out.push(...res);
-      }
-      if (vid !== curVideo) return;
-      out.forEach((t, i) => { if (rowEls[i]) rowEls[i][1].textContent = t; });
-      if (lastIdx >= 0) showNow(lastIdx);
-    } else {
-      for (let i = 0; i < curLines.length; i++) {
-        if (vid !== curVideo) return;
-        const params = new URLSearchParams({ q: curLines[i].text, langpair: 'en|es' });
-        const j = await (await fetch(MYMEMORY + '?' + params)).json();
-        if (Number(j.responseStatus) !== 200) throw new Error(j.responseDetails || 'error de traducción');
-        out.push(j.responseData.translatedText);
-        if (rowEls[i]) rowEls[i][1].textContent = out[i];
-        if (i === lastIdx) showNow(i);
-        if (i % 5 === 4) status('Traduciendo... ' + (i + 1) + '/' + curLines.length);
+  const out = [];
+  for (let i = 0; i < curLines.length; i += 20) {
+    if (vid !== curVideo) return; // se ha abierto otro vídeo mientras tanto
+    const chunk = curLines.slice(i, i + 20).map(l => l.text);
+    let res = await googleBatch(chunk).catch(() => null);
+    // Si las líneas no se separan bien, se traducen una a una con respaldo
+    if (!res || res.length !== chunk.length) {
+      res = [];
+      for (const t of chunk) {
+        const g = await googleBatch([t]).catch(() => null);
+        res.push(g && g[0] ? g[0] : await myMemory(t));
       }
     }
-    const c = getCache();
-    c[cacheKey] = out;
-    localStorage.setItem('trad', JSON.stringify(c));
-    status('Traducción lista (' + engine + ')');
-  } catch (e) {
-    status('Error al traducir: ' + e.message);
+    res.forEach((t, k) => {
+      out[i + k] = t;
+      if (rowEls[i + k]) rowEls[i + k][1].textContent = t;
+    });
+    if (lastIdx >= 0) showNow(lastIdx);
+    status('Traduciendo... ' + Math.min(i + 20, curLines.length) + '/' + curLines.length);
   }
+  if (vid !== curVideo) return;
+  if (out.some(t => t)) {
+    const c = getCache();
+    c[vid] = out;
+    localStorage.setItem('trad', JSON.stringify(c));
+  }
+  status(out.every(t => t) ? 'Traducción lista' : 'Algunas líneas no se pudieron traducir');
 }
 
 // ---------- Arranque ----------

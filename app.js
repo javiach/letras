@@ -6,7 +6,12 @@ const MYMEMORY = 'https://api.mymemory.translated.net/get';
 
 let player = null, ytReady = null, syncTimer = null;
 let curLines = [], rowEls = [], curVideo = null, openId = 0;
-let nextToken = '', searchQ = '';
+let nextToken = '', searchQ = '', mode = 'playlist';
+
+// Lista que se muestra al abrir la app (debe ser pública en YouTube)
+let playlistId = 'PLS4jAfE9d3aLVmRaHQqgEr3wlRFGIfq2T';
+const YT_PLAYLIST = 'https://www.googleapis.com/youtube/v3/playlistItems';
+const YT_VIDEOS = 'https://www.googleapis.com/youtube/v3/videos';
 
 const status = t => { $('status').textContent = t; };
 
@@ -29,6 +34,7 @@ $('saveKey').onclick = () => {
   $('welcome').hidden = true;
   $('ajustes').open = false;
   status('Clave guardada');
+  showPlaylist();
 };
 
 // ---------- Búsqueda difusa (para ordenar las letras encontradas) ----------
@@ -67,6 +73,9 @@ async function search() {
   const q = $('q').value.trim();
   if (!q) return;
   if (!ytKey()) { status('Pega primero la clave de YouTube en Ajustes'); $('ajustes').open = true; return; }
+  // Si lo pegado es un enlace de YouTube o YouTube Music, se abre directamente
+  const link = parseYt(q);
+  if (link) { openLink(link); return; }
   nextToken = '';
   updateMore();
   status('Buscando vídeos...');
@@ -80,6 +89,7 @@ async function search() {
     status(items.length ? 'Elige un vídeo' : 'Sin resultados');
     nextToken = j.nextPageToken || '';
     searchQ = q;
+    mode = 'search';
     addCards(items);
     updateMore();
   } catch (e) {
@@ -117,14 +127,9 @@ async function loadMore() {
   status('Cargando más resultados...');
   $('more').disabled = true;
   try {
-    const params = new URLSearchParams({
-      part: 'snippet', type: 'video', maxResults: '25',
-      q: searchQ, key: ytKey(), pageToken: nextToken
-    });
-    const j = await (await fetch(YT_SEARCH + '?' + params)).json();
-    if (j.error) throw new Error(j.error.message);
+    const j = await fetchPage(nextToken);
     nextToken = j.nextPageToken || '';
-    addCards(j.items || []);
+    addCards(j.items);
     status('Elige un vídeo');
   } catch (e) {
     status('Error al cargar más: ' + e.message);
@@ -134,6 +139,84 @@ async function loadMore() {
   }
 }
 $('more').onclick = loadMore;
+
+// ---------- Enlaces pegados en la barra (YouTube y YouTube Music) ----------
+// Devuelve { videoId } o { listId }. Si el enlace trae vídeo y lista, se abre el vídeo.
+function parseYt(text) {
+  let u;
+  try { u = new URL(text.trim()); } catch (e) { return null; }
+  const host = u.hostname.replace(/^(www\.|m\.)/, '');
+  if (!['youtube.com', 'music.youtube.com', 'youtu.be'].includes(host)) return null;
+  let videoId = null;
+  if (host === 'youtu.be') {
+    videoId = u.pathname.slice(1).split('/')[0];
+  } else if (u.pathname === '/watch') {
+    videoId = u.searchParams.get('v');
+  } else {
+    const m = u.pathname.match(/^\/(shorts|embed)\/([^/]+)/);
+    if (m) videoId = m[2];
+  }
+  if (videoId && !/^[\w-]{11}$/.test(videoId)) videoId = null;
+  let listId = u.searchParams.get('list');
+  if (listId && !/^[\w-]+$/.test(listId)) listId = null;
+  if (videoId) return { videoId };
+  if (listId) return { listId };
+  return null;
+}
+
+async function openLink(link) {
+  if (link.videoId) {
+    status('Abriendo vídeo...');
+    let title = 'Vídeo de YouTube';
+    try {
+      const params = new URLSearchParams({ part: 'snippet', id: link.videoId, key: ytKey() });
+      const j = await (await fetch(YT_VIDEOS + '?' + params)).json();
+      if (j.items && j.items[0]) title = j.items[0].snippet.title;
+    } catch (e) { /* si falla, se muestra el título genérico */ }
+    openVideo(link.videoId, title);
+    return;
+  }
+  playlistId = link.listId;
+  $('q').value = '';
+  await showPlaylist();
+}
+
+// Pide una página, sea de la lista fija o de una búsqueda, y devuelve los vídeos con el mismo formato
+async function fetchPage(token) {
+  const key = ytKey();
+  if (!key) throw new Error('Pon la clave de YouTube en Ajustes');
+  const params = mode === 'playlist'
+    ? { part: 'snippet', playlistId, maxResults: '50', key }
+    : { part: 'snippet', type: 'video', maxResults: '25', q: searchQ, key };
+  if (token) params.pageToken = token;
+  const url = (mode === 'playlist' ? YT_PLAYLIST : YT_SEARCH) + '?' + new URLSearchParams(params);
+  const j = await (await fetch(url)).json();
+  if (j.error) throw new Error(j.error.message);
+  let items = (j.items || []).filter(it => it.snippet && it.snippet.thumbnails);
+  if (mode === 'playlist') {
+    items = items.map(it => ({ id: { videoId: it.snippet.resourceId.videoId }, snippet: it.snippet }));
+  }
+  return { nextPageToken: j.nextPageToken || '', items };
+}
+
+// Muestra la lista fija al abrir la app
+async function showPlaylist() {
+  if (!ytKey()) { status('Pon la clave de YouTube en Ajustes para ver la lista'); return; }
+  mode = 'playlist';
+  nextToken = '';
+  $('videos').innerHTML = '';
+  $('viewer').hidden = true;
+  status('Cargando lista...');
+  try {
+    const j = await fetchPage('');
+    nextToken = j.nextPageToken;
+    addCards(j.items);
+    status(j.items.length ? 'Elige un vídeo' : 'La lista está vacía');
+  } catch (e) {
+    status('Error al cargar la lista: ' + e.message);
+  }
+  updateMore();
+}
 
 $('buscar').onclick = search;
 $('q').onkeydown = e => { if (e.key === 'Enter') search(); };
@@ -173,6 +256,7 @@ async function findLyrics(query) {
 async function openVideo(videoId, title) {
   const myId = ++openId;
   curVideo = videoId;
+  loadOffset();
   curLines = [];
   rowEls = [];
   $('viewer').hidden = false;
@@ -196,6 +280,28 @@ async function openVideo(videoId, title) {
   startSync();
   translate();
 }
+
+// ---------- Sincronía manual (intros, anuncios o silencios al principio del vídeo) ----------
+// Se guarda por vídeo. Un valor positivo retrasa la letra; negativo la adelanta.
+let offset = 0;
+const offsets = () => JSON.parse(localStorage.getItem('offs') || '{}');
+function showOffset() {
+  $('offLbl').textContent = (offset > 0 ? '+' : '') + offset.toFixed(1) + ' s';
+}
+function loadOffset() {
+  offset = Number(offsets()[curVideo]) || 0;
+  showOffset();
+}
+function setOffset(v) {
+  offset = Math.round(v * 10) / 10;
+  const m = offsets();
+  m[curVideo] = offset;
+  localStorage.setItem('offs', JSON.stringify(m));
+  showOffset();
+}
+$('menos').onclick = () => setOffset(offset - 1);
+$('mas').onclick = () => setOffset(offset + 1);
+$('cero').onclick = () => setOffset(0);
 
 function getCache() {
   return JSON.parse(localStorage.getItem('trad') || '{}');
@@ -248,7 +354,7 @@ function startSync() {
   lastIdx = -2;
   syncTimer = setInterval(() => {
     if (!player || !player.getCurrentTime || !curLines.length) return;
-    const t = player.getCurrentTime();
+    const t = player.getCurrentTime() - offset;
     let idx = -1;
     curLines.forEach((l, i) => { if (l.t <= t) idx = i; });
     if (idx === lastIdx) return;
@@ -343,4 +449,5 @@ async function translate() {
 }
 
 // ---------- Arranque ----------
+showPlaylist();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

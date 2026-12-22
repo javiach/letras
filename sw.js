@@ -1,5 +1,5 @@
 // Cambia el número de versión cuando modifiques la app, para que se actualice en el móvil.
-const CACHE = 'letras-v5';
+const CACHE = 'letras-v6';
 const ASSETS = ['./', 'index.html', 'app.js', 'manifest.json', 'icon.svg'];
 
 self.addEventListener('install', e => {

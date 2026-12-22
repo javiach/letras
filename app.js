@@ -1,9 +1,5 @@
 const $ = id => document.getElementById(id);
 
-// Clave de la API de YouTube. Está restringida en Google Cloud a https://javiach.github.io/*
-// Sustituye PEGA_AQUI_LA_CLAVE por tu clave antes de subir el archivo.
-const YT_KEY = 'AIzaSyBPygEKbLvdATIZdq_oJs69qxdBbsxxMtE';
-
 const YT_SEARCH = 'https://www.googleapis.com/youtube/v3/search';
 const LRCLIB = 'https://lrclib.net/api/search';
 const MYMEMORY = 'https://api.mymemory.translated.net/get';
@@ -13,6 +9,16 @@ let curLines = [], rowEls = [], curVideo = null, openId = 0;
 let nextToken = '', searchQ = '';
 
 const status = t => { $('status').textContent = t; };
+
+// ---------- Ajustes: la clave de YouTube se guarda solo en este dispositivo (no va en el código) ----------
+const ytKey = () => localStorage.getItem('ytKey') || '';
+$('ytKey').value = ytKey();
+if (!ytKey()) $('ajustes').open = true;
+$('saveKey').onclick = () => {
+  localStorage.setItem('ytKey', $('ytKey').value.trim());
+  $('ajustes').open = false;
+  status('Clave guardada');
+};
 
 // ---------- Búsqueda difusa (para ordenar las letras encontradas) ----------
 const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -49,14 +55,14 @@ function score(query, item) {
 async function search() {
   const q = $('q').value.trim();
   if (!q) return;
-  if (YT_KEY.startsWith('PEGA')) { status('Falta poner la clave de YouTube en app.js'); return; }
+  if (!ytKey()) { status('Pega primero la clave de YouTube en Ajustes'); $('ajustes').open = true; return; }
   nextToken = '';
   updateMore();
   status('Buscando vídeos...');
   $('videos').innerHTML = '';
   $('viewer').hidden = true;
   try {
-    const params = new URLSearchParams({ part: 'snippet', type: 'video', maxResults: '25', q, key: YT_KEY });
+    const params = new URLSearchParams({ part: 'snippet', type: 'video', maxResults: '25', q, key: ytKey() });
     const j = await (await fetch(YT_SEARCH + '?' + params)).json();
     if (j.error) throw new Error(j.error.message);
     const items = j.items || [];
@@ -102,7 +108,7 @@ async function loadMore() {
   try {
     const params = new URLSearchParams({
       part: 'snippet', type: 'video', maxResults: '25',
-      q: searchQ, key: YT_KEY, pageToken: nextToken
+      q: searchQ, key: ytKey(), pageToken: nextToken
     });
     const j = await (await fetch(YT_SEARCH + '?' + params)).json();
     if (j.error) throw new Error(j.error.message);

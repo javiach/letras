@@ -331,7 +331,7 @@ $('cero').onclick = () => setOffset(0);
 
 // ---------- Opciones de la letra: seguir el scroll y diseño de columnas ----------
 // "Seguir letra": la página se desplaza sola a la línea que suena (desactivado por defecto)
-let follow = localStorage.getItem('follow') === '1';
+let follow = localStorage.getItem('follow2') === '1';
 // "Una columna": la traducción va justo debajo de cada línea original
 let single = localStorage.getItem('single') === '1';
 function applyOptions() {
@@ -341,7 +341,7 @@ function applyOptions() {
 }
 $('seguir').onclick = () => {
   follow = !follow;
-  localStorage.setItem('follow', follow ? '1' : '0');
+  localStorage.setItem('follow2', follow ? '1' : '0');
   applyOptions();
 };
 $('diseno').onclick = () => {

@@ -11,62 +11,56 @@
 <style>
 body{font-family:-apple-system,Segoe UI,Arial,sans-serif;max-width:960px;margin:20px auto;padding:0 16px;color:#222}
 h1{font-size:22px;margin:0 0 12px}
-h2{font-size:17px;margin:20px 0 8px}
+h2{font-size:17px;margin:16px 0 8px}
 .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
-input{padding:8px;font-size:15px;flex:1;min-width:200px}
+input{padding:10px;font-size:16px;flex:1;min-width:200px}
 button{padding:8px 12px;font-size:14px;cursor:pointer}
-.row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px dotted #ddd}
-.row span{flex:1}
+details{margin-bottom:12px}
+#status{color:#666;font-size:13px;min-height:18px;margin:8px 0}
+.videos{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.card{border:1px solid #ddd;border-radius:8px;overflow:hidden;cursor:pointer;background:#fff}
+.card img{width:100%;display:block}
+.card .info{padding:8px;font-size:14px}
+.card small{color:#666}
+#player{margin-top:12px}
+#player iframe{width:100%;height:315px;border:0}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:2px 24px;margin-top:12px}
 .head{font-weight:600;border-bottom:1px solid #ccc;padding-bottom:4px}
 .line{padding:4px 6px;border-radius:4px}
 .orig{color:#111}
 .trad{color:#1a5fb4}
 .on{background:#fff3c4}
-#status{color:#666;font-size:13px;min-height:18px;margin:8px 0}
 .muted{color:#888;font-size:14px}
-#player{margin-top:8px}
-#player iframe{width:100%;height:315px;border:0}
-details{margin-bottom:12px}
 </style>
 </head>
 <body>
 <h1>Letras y traducción</h1>
 
-<details>
+<details id="ajustes">
   <summary>Ajustes</summary>
   <div class="bar">
-    <input id="email" type="email" placeholder="Email opcional (más cuota de traducción)">
-    <button id="saveEmail">Guardar</button>
+    <input id="ytKey" type="password" placeholder="Clave de la API de YouTube">
+    <button id="saveKey">Guardar</button>
   </div>
 </details>
 
 <div class="bar">
-  <input id="q" placeholder="Buscar canción, artista o álbum">
+  <input id="q" placeholder="Busca una canción, artista o álbum">
   <button id="buscar">Buscar</button>
 </div>
-<div id="results"></div>
-
-<h2>Mis canciones</h2>
-<div id="library"></div>
+<div id="status"></div>
+<div class="videos" id="videos"></div>
 
 <section id="viewer" hidden>
   <h2 id="title"></h2>
-  <div class="bar">
-    <input id="ytLink" placeholder="¿No es el vídeo correcto? Pega aquí su enlace">
-    <button id="ytLoad">Fijar este vídeo</button>
-  </div>
-  <div id="playerMsg" class="muted"></div>
   <div id="player"></div>
   <div class="bar" style="margin-top:12px">
     <button id="translate">Traducir</button>
-    <button id="pdf">Descargar PDF</button>
-    <button id="remove">Quitar de mis canciones</button>
   </div>
+  <div id="lyricsMsg" class="muted"></div>
   <div class="grid" id="out"></div>
 </section>
 
-<div id="status"></div>
 <script src="app.js"></script>
 </body>
 </html>

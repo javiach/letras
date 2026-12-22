@@ -9,7 +9,7 @@ let curLines = [], rowEls = [], curVideo = null, openId = 0;
 let nextToken = '', searchQ = '', mode = 'playlist';
 
 // Lista que se muestra al abrir la app (debe ser pública en YouTube)
-let playlistId = 'PLS4jAfE9d3aLVmRaHQqgEr3wlRFGIfq2T';
+let playlistId = 'PLeLynwdSzy7DpofOkFz-RadeUIy4f0wA2';
 const YT_PLAYLIST = 'https://www.googleapis.com/youtube/v3/playlistItems';
 const YT_VIDEOS = 'https://www.googleapis.com/youtube/v3/videos';
 

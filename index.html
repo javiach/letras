@@ -16,6 +16,7 @@ h2{font-size:17px;margin:16px 0 8px}
 input{padding:10px;font-size:16px;flex:1;min-width:200px}
 button{padding:8px 12px;font-size:14px;cursor:pointer}
 details{margin-bottom:12px}
+input[type=checkbox]{flex:none;min-width:0;width:18px;height:18px}
 #status{color:#666;font-size:13px;min-height:18px;margin:8px 0}
 .videos{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
 .card{border:1px solid #ddd;border-radius:8px;overflow:hidden;cursor:pointer;background:#fff}
@@ -31,6 +32,9 @@ details{margin-bottom:12px}
 .trad{color:#1a5fb4}
 .on{background:#fff3c4}
 .muted{color:#888;font-size:14px}
+.now{position:sticky;top:0;background:#fff;padding:10px 0;border-bottom:1px solid #eee;z-index:1;min-height:70px}
+.now .o{font-size:20px;font-weight:600;color:#111}
+.now .t{font-size:18px;color:#1a5fb4;margin-top:4px}
 </style>
 </head>
 <body>
@@ -40,7 +44,13 @@ details{margin-bottom:12px}
   <summary>Ajustes</summary>
   <div class="bar">
     <input id="ytKey" type="password" placeholder="Clave de la API de YouTube">
+  </div>
+  <div class="bar">
+    <input id="deeplUrl" placeholder="Dirección del traductor DeepL (opcional)">
     <button id="saveKey">Guardar</button>
+  </div>
+  <div class="bar">
+    <label><input id="googleOn" type="checkbox"> Usar Google Translate sin clave (no oficial, puede dejar de funcionar)</label>
   </div>
 </details>
 
@@ -54,9 +64,7 @@ details{margin-bottom:12px}
 <section id="viewer" hidden>
   <h2 id="title"></h2>
   <div id="player"></div>
-  <div class="bar" style="margin-top:12px">
-    <button id="translate">Traducir</button>
-  </div>
+  <div id="now" class="now"></div>
   <div id="lyricsMsg" class="muted"></div>
   <div class="grid" id="out"></div>
 </section>
